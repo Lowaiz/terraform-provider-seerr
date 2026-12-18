@@ -48,6 +48,7 @@ var reviewedPublicURLNames = map[string]struct{}{
 	"jellyfin_forgot_password_url": {},
 	"url":                          {},
 	"url_base":                     {},
+	"youtube_url":                  {},
 }
 
 type schemaLeaf struct {

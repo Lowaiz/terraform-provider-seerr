@@ -24,12 +24,19 @@ data "seerr_main_settings" "example" {
 
 - `app_title` (String) The application title.
 - `application_url` (String) The application URL.
+- `blocklist_language` (String) Language used to filter blocklisted content. Matches the Seerr `blocklistLanguage` setting.
+- `blocklist_region` (String) Region used to filter blocklisted content. Matches the Seerr `blocklistRegion` setting.
+- `blocklisted_tags` (String) Comma-separated TMDB keyword IDs to blocklist. Matches the Seerr `blocklistedTags` setting.
+- `blocklisted_tags_limit` (Number) Maximum number of blocklisted tags. Matches the Seerr `blocklistedTagsLimit` setting.
 - `cache_images` (Boolean) Whether Seerr caches proxied images.
 - `csrf_protection` (Boolean, Deprecated) Whether CSRF protection is enabled.
 - `default_permissions` (Number) Numeric permissions bitmask applied to new users. Combine flags with the `seerr_permission_set` data source. Matches the Seerr `defaultPermissions` setting.
+- `default_quotas` (Block, Read-only) Default request quotas applied to new users. Matches the Seerr `defaultQuotas` setting. (see [below for nested schema](#nestedblock--default_quotas))
 - `discover_region` (String) The Discover region used by Seerr.
 - `enable_report_an_issue` (Boolean, Deprecated) Whether the 'Report an Issue' feature is enabled.
+- `enable_special_episodes` (Boolean) Whether users can request special episodes (season 0). Matches the Seerr `enableSpecialEpisodes` setting.
 - `hide_available` (Boolean) Whether to hide available media.
+- `hide_blocklisted` (Boolean) Whether to hide blocklisted media. Matches the Seerr `hideBlocklisted` setting.
 - `hide_requested` (Boolean) Whether to hide requested media.
 - `image_proxy` (Boolean, Deprecated) Whether the image proxy is enabled.
 - `local_login` (Boolean) Whether local login is enabled.
@@ -50,3 +57,29 @@ data "seerr_main_settings" "example" {
 - `streaming_region` (String) The streaming region used by Seerr.
 - `trust_proxy` (Boolean, Deprecated) Whether to trust the proxy.
 - `version_check` (Boolean) Whether Seerr checks for newer application versions. Matches the Seerr `versionCheck` setting.
+- `youtube_url` (String) YouTube base URL used for trailer links. Matches the Seerr `youtubeUrl` setting.
+
+<a id="nestedblock--default_quotas"></a>
+### Nested Schema for `default_quotas`
+
+Read-Only:
+
+- `movie` (Block, Read-only) Default movie request quota. (see [below for nested schema](#nestedblock--default_quotas--movie))
+- `tv` (Block, Read-only) Default series request quota. (see [below for nested schema](#nestedblock--default_quotas--tv))
+
+<a id="nestedblock--default_quotas--movie"></a>
+### Nested Schema for `default_quotas.movie`
+
+Read-Only:
+
+- `days` (Number) Quota window length in days (`0` is unlimited).
+- `limit` (Number) Maximum movie requests per quota window (`0` is unlimited).
+
+
+<a id="nestedblock--default_quotas--tv"></a>
+### Nested Schema for `default_quotas.tv`
+
+Read-Only:
+
+- `days` (Number) Quota window length in days (`0` is unlimited).
+- `limit` (Number) Maximum series requests per quota window (`0` is unlimited).
