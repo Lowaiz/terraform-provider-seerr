@@ -27,42 +27,89 @@ type MainSettingsResource struct {
 	client *APIClient
 }
 
+type MainSettingsQuotaModel struct {
+	Limit types.Int64 `tfsdk:"limit"`
+	Days  types.Int64 `tfsdk:"days"`
+}
+
+type MainSettingsDefaultQuotasModel struct {
+	Movie *MainSettingsQuotaModel `tfsdk:"movie"`
+	TV    *MainSettingsQuotaModel `tfsdk:"tv"`
+}
+
 type MainSettingsModel struct {
-	ID                    types.String `tfsdk:"id"`
-	AppTitle              types.String `tfsdk:"app_title"`
-	ApplicationURL        types.String `tfsdk:"application_url"`
-	MediaServerType       types.String `tfsdk:"media_server_type"`
-	TrustProxy            types.Bool   `tfsdk:"trust_proxy"`
-	CSRFProtection        types.Bool   `tfsdk:"csrf_protection"`
-	ImageProxy            types.Bool   `tfsdk:"image_proxy"`
-	CacheImages           types.Bool   `tfsdk:"cache_images"`
-	Locale                types.String `tfsdk:"locale"`
-	DiscoverRegion        types.String `tfsdk:"discover_region"`
-	StreamingRegion       types.String `tfsdk:"streaming_region"`
-	Region                types.String `tfsdk:"region"`
-	OriginalLanguage      types.String `tfsdk:"original_language"`
-	HideAvailable         types.Bool   `tfsdk:"hide_available"`
-	HideRequested         types.Bool   `tfsdk:"hide_requested"`
-	PartialRequests       types.Bool   `tfsdk:"partial_requests"`
-	LocalLogin            types.Bool   `tfsdk:"local_login"`
-	MediaServerLogin      types.Bool   `tfsdk:"media_server_login"`
-	NewPlexLogin          types.Bool   `tfsdk:"new_plex_login"`
-	PlexLogin             types.Bool   `tfsdk:"plex_login"`
-	DefaultPermissions    types.Int64  `tfsdk:"default_permissions"`
-	VersionCheck          types.Bool   `tfsdk:"version_check"`
-	MovieRequestsEnabled  types.Bool   `tfsdk:"movie_requests_enabled"`
-	SeriesRequestsEnabled types.Bool   `tfsdk:"series_requests_enabled"`
-	EnableReportAnIssue   types.Bool   `tfsdk:"enable_report_an_issue"`
-	MovieRequestLimit     types.Int64  `tfsdk:"movie_request_limit"`
-	SeriesRequestLimit    types.Int64  `tfsdk:"series_request_limit"`
-	ResponseJSON          types.String `tfsdk:"response_json"`
-	StatusCode            types.Int64  `tfsdk:"status_code"`
+	ID                    types.String                    `tfsdk:"id"`
+	AppTitle              types.String                    `tfsdk:"app_title"`
+	ApplicationURL        types.String                    `tfsdk:"application_url"`
+	MediaServerType       types.String                    `tfsdk:"media_server_type"`
+	TrustProxy            types.Bool                      `tfsdk:"trust_proxy"`
+	CSRFProtection        types.Bool                      `tfsdk:"csrf_protection"`
+	ImageProxy            types.Bool                      `tfsdk:"image_proxy"`
+	CacheImages           types.Bool                      `tfsdk:"cache_images"`
+	Locale                types.String                    `tfsdk:"locale"`
+	DiscoverRegion        types.String                    `tfsdk:"discover_region"`
+	StreamingRegion       types.String                    `tfsdk:"streaming_region"`
+	Region                types.String                    `tfsdk:"region"`
+	OriginalLanguage      types.String                    `tfsdk:"original_language"`
+	BlocklistRegion       types.String                    `tfsdk:"blocklist_region"`
+	BlocklistLanguage     types.String                    `tfsdk:"blocklist_language"`
+	BlocklistedTags       types.String                    `tfsdk:"blocklisted_tags"`
+	BlocklistedTagsLimit  types.Int64                     `tfsdk:"blocklisted_tags_limit"`
+	HideAvailable         types.Bool                      `tfsdk:"hide_available"`
+	HideBlocklisted       types.Bool                      `tfsdk:"hide_blocklisted"`
+	HideRequested         types.Bool                      `tfsdk:"hide_requested"`
+	PartialRequests       types.Bool                      `tfsdk:"partial_requests"`
+	EnableSpecialEpisodes types.Bool                      `tfsdk:"enable_special_episodes"`
+	LocalLogin            types.Bool                      `tfsdk:"local_login"`
+	MediaServerLogin      types.Bool                      `tfsdk:"media_server_login"`
+	NewPlexLogin          types.Bool                      `tfsdk:"new_plex_login"`
+	DefaultQuotas         *MainSettingsDefaultQuotasModel `tfsdk:"default_quotas"`
+	DefaultPermissions    types.Int64                     `tfsdk:"default_permissions"`
+	YoutubeURL            types.String                    `tfsdk:"youtube_url"`
+	VersionCheck          types.Bool                      `tfsdk:"version_check"`
+	PlexLogin             types.Bool                      `tfsdk:"plex_login"`
+	MovieRequestsEnabled  types.Bool                      `tfsdk:"movie_requests_enabled"`
+	SeriesRequestsEnabled types.Bool                      `tfsdk:"series_requests_enabled"`
+	EnableReportAnIssue   types.Bool                      `tfsdk:"enable_report_an_issue"`
+	MovieRequestLimit     types.Int64                     `tfsdk:"movie_request_limit"`
+	SeriesRequestLimit    types.Int64                     `tfsdk:"series_request_limit"`
+	ResponseJSON          types.String                    `tfsdk:"response_json"`
+	StatusCode            types.Int64                     `tfsdk:"status_code"`
 }
 
 func NewMainSettingsResource() resource.Resource { return &MainSettingsResource{} }
 
 func (r *MainSettingsResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_main_settings"
+}
+
+func mainSettingsQuotaBlock(media string) schema.SingleNestedBlock {
+	intAttr := func(desc string) schema.Int64Attribute {
+		return schema.Int64Attribute{
+			MarkdownDescription: desc,
+			Optional:            true,
+			Computed:            true,
+			PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+			Validators:          []validator.Int64{int64validator.AtLeast(0)},
+		}
+	}
+	return schema.SingleNestedBlock{
+		MarkdownDescription: "Default " + media + " request quota.",
+		Attributes: map[string]schema.Attribute{
+			"limit": intAttr("Maximum " + media + " requests per quota window (`0` is unlimited)."),
+			"days":  intAttr("Quota window length in days (`0` is unlimited)."),
+		},
+	}
+}
+
+func defaultMainSettingsQuota() schema.SingleNestedBlock {
+	return schema.SingleNestedBlock{
+		MarkdownDescription: "Default request quotas applied to new users. Matches the Seerr `defaultQuotas` setting. Only managed when declared in configuration.",
+		Blocks: map[string]schema.Block{
+			"movie": mainSettingsQuotaBlock("movie"),
+			"tv":    mainSettingsQuotaBlock("series"),
+		},
+	}
 }
 
 func (r *MainSettingsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -165,8 +212,49 @@ func (r *MainSettingsResource) Schema(_ context.Context, _ resource.SchemaReques
 				Optional:            true,
 				Computed:            true,
 			},
+			"blocklist_region": schema.StringAttribute{
+				MarkdownDescription: "Region used to filter blocklisted content. Matches the Seerr `blocklistRegion` setting.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"blocklist_language": schema.StringAttribute{
+				MarkdownDescription: "Language used to filter blocklisted content. Matches the Seerr `blocklistLanguage` setting.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"blocklisted_tags": schema.StringAttribute{
+				MarkdownDescription: "Comma-separated TMDB keyword IDs to blocklist. Matches the Seerr `blocklistedTags` setting.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"blocklisted_tags_limit": schema.Int64Attribute{
+				MarkdownDescription: "Maximum number of blocklisted tags. Matches the Seerr `blocklistedTagsLimit` setting.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
+				Validators: []validator.Int64{
+					int64validator.AtLeast(1),
+				},
+			},
 			"hide_available": schema.BoolAttribute{
 				MarkdownDescription: "Whether to hide available media.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       useStateForUnknownBool(),
+			},
+			"hide_blocklisted": schema.BoolAttribute{
+				MarkdownDescription: "Whether to hide blocklisted media. Matches the Seerr `hideBlocklisted` setting.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers:       useStateForUnknownBool(),
@@ -179,6 +267,12 @@ func (r *MainSettingsResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"partial_requests": schema.BoolAttribute{
 				MarkdownDescription: "Whether partial requests are allowed.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       useStateForUnknownBool(),
+			},
+			"enable_special_episodes": schema.BoolAttribute{
+				MarkdownDescription: "Whether users can request special episodes (season 0). Matches the Seerr `enableSpecialEpisodes` setting.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers:       useStateForUnknownBool(),
@@ -210,6 +304,14 @@ func (r *MainSettingsResource) Schema(_ context.Context, _ resource.SchemaReques
 				},
 				Validators: []validator.Int64{
 					int64validator.AtLeast(0),
+				},
+			},
+			"youtube_url": schema.StringAttribute{
+				MarkdownDescription: "YouTube base URL used for trailer links. Matches the Seerr `youtubeUrl` setting.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"version_check": schema.BoolAttribute{
@@ -276,6 +378,9 @@ func (r *MainSettingsResource) Schema(_ context.Context, _ resource.SchemaReques
 				},
 			},
 		},
+		Blocks: map[string]schema.Block{
+			"default_quotas": defaultMainSettingsQuota(),
+		},
 	}
 }
 
@@ -289,6 +394,19 @@ func (r *MainSettingsResource) Configure(_ context.Context, req resource.Configu
 		return
 	}
 	r.client = c
+}
+
+func mainSettingsQuotaPayload(q *MainSettingsQuotaModel) map[string]any {
+	if q == nil {
+		return nil
+	}
+	out := map[string]any{}
+	setOptionalInt64(out, "quotaLimit", q.Limit)
+	setOptionalInt64(out, "quotaDays", q.Days)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func (r *MainSettingsResource) buildPayload(data *MainSettingsModel) map[string]any {
@@ -350,6 +468,26 @@ func (r *MainSettingsResource) buildPayload(data *MainSettingsModel) map[string]
 	}
 	setOptionalInt64(payload, "defaultPermissions", data.DefaultPermissions)
 	setOptionalBool(payload, "versionCheck", data.VersionCheck)
+	setOptionalBool(payload, "enableSpecialEpisodes", data.EnableSpecialEpisodes)
+	setOptionalBool(payload, "hideBlocklisted", data.HideBlocklisted)
+	setOptionalString(payload, "youtubeUrl", data.YoutubeURL)
+	setOptionalString(payload, "blocklistRegion", data.BlocklistRegion)
+	setOptionalString(payload, "blocklistLanguage", data.BlocklistLanguage)
+	setOptionalString(payload, "blocklistedTags", data.BlocklistedTags)
+	setOptionalInt64(payload, "blocklistedTagsLimit", data.BlocklistedTagsLimit)
+
+	if data.DefaultQuotas != nil {
+		quotas := map[string]any{}
+		if movie := mainSettingsQuotaPayload(data.DefaultQuotas.Movie); movie != nil {
+			quotas["movie"] = movie
+		}
+		if tv := mainSettingsQuotaPayload(data.DefaultQuotas.TV); tv != nil {
+			quotas["tv"] = tv
+		}
+		if len(quotas) > 0 {
+			payload["defaultQuotas"] = quotas
+		}
+	}
 
 	return payload
 }
@@ -370,6 +508,7 @@ type mainSettingsDecodedValues struct {
 	HideAvailable         types.Bool
 	HideRequested         types.Bool
 	PartialRequests       types.Bool
+	EnableSpecialEpisodes types.Bool
 	LocalLogin            types.Bool
 	MediaServerLogin      types.Bool
 	NewPlexLogin          types.Bool
@@ -381,6 +520,13 @@ type mainSettingsDecodedValues struct {
 	EnableReportAnIssue   types.Bool
 	MovieRequestLimit     types.Int64
 	SeriesRequestLimit    types.Int64
+	HideBlocklisted       types.Bool
+	YoutubeURL            types.String
+	BlocklistRegion       types.String
+	BlocklistLanguage     types.String
+	BlocklistedTags       types.String
+	BlocklistedTagsLimit  types.Int64
+	DefaultQuotas         *MainSettingsDefaultQuotasModel
 }
 
 func mediaServerTypeToString(v any) (string, bool) {
@@ -411,6 +557,21 @@ func mediaServerTypeToString(v any) (string, bool) {
 	return "", false
 }
 
+func mainSettingsQuotaFromAny(raw any) *MainSettingsQuotaModel {
+	m, ok := raw.(map[string]any)
+	if !ok {
+		return nil
+	}
+	q := &MainSettingsQuotaModel{Limit: types.Int64Null(), Days: types.Int64Null()}
+	if v, ok := int64ValueFromAny(m["quotaLimit"]); ok {
+		q.Limit = types.Int64Value(v)
+	}
+	if v, ok := int64ValueFromAny(m["quotaDays"]); ok {
+		q.Days = types.Int64Value(v)
+	}
+	return q
+}
+
 func decodeMainSettings(decoded map[string]any) mainSettingsDecodedValues {
 	values := mainSettingsDecodedValues{
 		AppTitle:              types.StringNull(),
@@ -428,6 +589,7 @@ func decodeMainSettings(decoded map[string]any) mainSettingsDecodedValues {
 		HideAvailable:         types.BoolNull(),
 		HideRequested:         types.BoolNull(),
 		PartialRequests:       types.BoolNull(),
+		EnableSpecialEpisodes: types.BoolNull(),
 		LocalLogin:            types.BoolNull(),
 		MediaServerLogin:      types.BoolNull(),
 		NewPlexLogin:          types.BoolNull(),
@@ -439,6 +601,12 @@ func decodeMainSettings(decoded map[string]any) mainSettingsDecodedValues {
 		EnableReportAnIssue:   types.BoolNull(),
 		MovieRequestLimit:     types.Int64Null(),
 		SeriesRequestLimit:    types.Int64Null(),
+		HideBlocklisted:       types.BoolNull(),
+		YoutubeURL:            types.StringNull(),
+		BlocklistRegion:       types.StringNull(),
+		BlocklistLanguage:     types.StringNull(),
+		BlocklistedTags:       types.StringNull(),
+		BlocklistedTagsLimit:  types.Int64Null(),
 	}
 
 	if v, ok := stringValueFromAny(decoded["applicationTitle"]); ok {
@@ -494,6 +662,9 @@ func decodeMainSettings(decoded map[string]any) mainSettingsDecodedValues {
 	} else if v, ok := boolValueFromAny(decoded["partialRequests"]); ok {
 		values.PartialRequests = types.BoolValue(v)
 	}
+	if v, ok := boolValueFromAny(decoded["enableSpecialEpisodes"]); ok {
+		values.EnableSpecialEpisodes = types.BoolValue(v)
+	}
 	if v, ok := boolValueFromAny(decoded["localLogin"]); ok {
 		values.LocalLogin = types.BoolValue(v)
 	}
@@ -511,6 +682,30 @@ func decodeMainSettings(decoded map[string]any) mainSettingsDecodedValues {
 	}
 	if v, ok := boolValueFromAny(decoded["versionCheck"]); ok {
 		values.VersionCheck = types.BoolValue(v)
+	}
+	if v, ok := boolValueFromAny(decoded["hideBlocklisted"]); ok {
+		values.HideBlocklisted = types.BoolValue(v)
+	}
+	if v, ok := stringValueFromAny(decoded["youtubeUrl"]); ok {
+		values.YoutubeURL = types.StringValue(v)
+	}
+	if v, ok := stringValueFromAny(decoded["blocklistRegion"]); ok {
+		values.BlocklistRegion = types.StringValue(v)
+	}
+	if v, ok := stringValueFromAny(decoded["blocklistLanguage"]); ok {
+		values.BlocklistLanguage = types.StringValue(v)
+	}
+	if v, ok := stringValueFromAny(decoded["blocklistedTags"]); ok {
+		values.BlocklistedTags = types.StringValue(v)
+	}
+	if v, ok := int64ValueFromAny(decoded["blocklistedTagsLimit"]); ok {
+		values.BlocklistedTagsLimit = types.Int64Value(v)
+	}
+	if quotas, ok := decoded["defaultQuotas"].(map[string]any); ok {
+		values.DefaultQuotas = &MainSettingsDefaultQuotasModel{
+			Movie: mainSettingsQuotaFromAny(quotas["movie"]),
+			TV:    mainSettingsQuotaFromAny(quotas["tv"]),
+		}
 	}
 	if v, ok := boolValueFromAny(decoded["movieRequestsEnabled"]); ok {
 		values.MovieRequestsEnabled = types.BoolValue(v)
@@ -548,6 +743,7 @@ func (r *MainSettingsResource) applyDecodedSettings(data *MainSettingsModel, dec
 	data.HideAvailable = values.HideAvailable
 	data.HideRequested = values.HideRequested
 	data.PartialRequests = values.PartialRequests
+	data.EnableSpecialEpisodes = values.EnableSpecialEpisodes
 	data.LocalLogin = values.LocalLogin
 	data.MediaServerLogin = values.MediaServerLogin
 	data.NewPlexLogin = values.NewPlexLogin
@@ -559,6 +755,13 @@ func (r *MainSettingsResource) applyDecodedSettings(data *MainSettingsModel, dec
 	data.EnableReportAnIssue = values.EnableReportAnIssue
 	data.MovieRequestLimit = values.MovieRequestLimit
 	data.SeriesRequestLimit = values.SeriesRequestLimit
+	data.HideBlocklisted = values.HideBlocklisted
+	data.YoutubeURL = values.YoutubeURL
+	data.BlocklistRegion = values.BlocklistRegion
+	data.BlocklistLanguage = values.BlocklistLanguage
+	data.BlocklistedTags = values.BlocklistedTags
+	data.BlocklistedTagsLimit = values.BlocklistedTagsLimit
+	data.DefaultQuotas = values.DefaultQuotas
 }
 
 func (r *MainSettingsResource) refreshState(ctx context.Context, data *MainSettingsModel) error {
@@ -577,7 +780,19 @@ func (r *MainSettingsResource) refreshState(ctx context.Context, data *MainSetti
 
 	data.StatusCode = types.Int64Value(int64(res.StatusCode))
 	data.ResponseJSON = types.StringValue(string(res.Body))
+	previous := data.DefaultQuotas
 	r.applyDecodedSettings(data, decoded)
+	// default_quotas is an opt-in block: keep it out of state unless declared.
+	if previous == nil {
+		data.DefaultQuotas = nil
+	} else if data.DefaultQuotas != nil {
+		if previous.Movie == nil {
+			data.DefaultQuotas.Movie = nil
+		}
+		if previous.TV == nil {
+			data.DefaultQuotas.TV = nil
+		}
+	}
 	return nil
 }
 

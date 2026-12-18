@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -257,6 +258,22 @@ func TestMainSettingsRefreshStateReadsCanonicalValues(t *testing.T) {
 	if data.VersionCheck.IsNull() || data.VersionCheck.ValueBool() {
 		t.Fatalf("expected version check false, got %#v", data.VersionCheck)
 	}
+}
+
+func TestMainSettingsDefaultQuotasRoundTrip(t *testing.T) {
+	decoded := decodeMainSettings(map[string]any{
+		"defaultQuotas": map[string]any{
+			"movie": map[string]any{"quotaLimit": float64(5), "quotaDays": float64(14)},
+			"tv":    map[string]any{"quotaLimit": float64(0), "quotaDays": float64(7)},
+		},
+	})
+	require.NotNil(t, decoded.DefaultQuotas)
+
+	r := &MainSettingsResource{}
+	payload := r.buildPayload(&MainSettingsModel{DefaultQuotas: decoded.DefaultQuotas})
+	body, err := json.Marshal(payload["defaultQuotas"])
+	require.NoError(t, err)
+	require.JSONEq(t, `{"movie":{"quotaLimit":5,"quotaDays":14},"tv":{"quotaLimit":0,"quotaDays":7}}`, string(body))
 }
 
 func TestMainSettingsCreateAndUpdateHoldEndpointLock(t *testing.T) {
